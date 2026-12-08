@@ -9,12 +9,12 @@ los desechos comunes y contribuir al cuidado del medio ambiente.
 
 ## Funciones
 
-- Captura residuos con la cámara del teléfono. Las fotos no se suben a ningún
-  servicio.
+- Captura y organiza residuos por nombre, material y acción de las 3R.
 - Muestra puntos de reciclaje cercanos en un mapa de OpenStreetMap. Requiere
   conexión a internet y permiso de ubicación; la disponibilidad depende de los
   datos registrados en OpenStreetMap.
-- Consulta productos de Open Food Facts.
+- Consulta productos de Open Food Facts y filtra por nombre, material y acción
+  recomendada de las 3R.
 - Inicio de sesión local de demostración: usuario `eco`, contraseña `1234`.
 
 ## Ejecutar

@@ -32,6 +32,24 @@ Future<List> consultar(String categoria) async {
 Widget foto(Map p) => Image.network(p['image_front_small_url'] ?? '',
     errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported));
 
+List<String> materiales(Map p) {
+  final t = (p['packaging_tags'] ?? []).join(' ').toString().toLowerCase();
+  bool tiene(String patron) => RegExp(patron).hasMatch(t);
+  return [
+    if (tiene('plastic|pet')) 'Plástico',
+    if (tiene('paper|cardboard|carton')) 'Papel y cartón',
+    if (tiene('glass')) 'Vidrio',
+    if (tiene('metal|alumin|steel|can\\b')) 'Metal',
+  ];
+}
+
+String accionRecomendada(Map p) {
+  final lista = materiales(p);
+  if (lista.contains('Vidrio')) return 'Reutilizar';
+  if (lista.isNotEmpty) return 'Reciclar';
+  return 'Reducir';
+}
+
 class Productos extends StatefulWidget {
   const Productos({super.key});
   @override
@@ -40,6 +58,9 @@ class Productos extends StatefulWidget {
 
 class _ProductosState extends State<Productos> {
   String categoria = 'beverages';
+  String busqueda = '';
+  String material = 'Todos';
+  String accion = 'Todas';
   late Future<List> datos = consultar(categoria);
 
   void cargar(String c) => setState(() {
@@ -57,6 +78,51 @@ class _ProductosState extends State<Productos> {
               onSelected: (_) => cargar(c.value),
             ),
         ]),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: TextField(
+            decoration: const InputDecoration(
+              labelText: 'Buscar producto por nombre',
+              prefixIcon: Icon(Icons.search),
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) => setState(() => busqueda = value.trim()),
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final m in [
+              'Todos',
+              'Plástico',
+              'Papel y cartón',
+              'Vidrio',
+              'Metal',
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: ChoiceChip(
+                  label: Text(m),
+                  selected: material == m,
+                  onSelected: (_) => setState(() => material = m),
+                ),
+              ),
+          ]),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final r in ['Todas', ...acciones3R])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: ChoiceChip(
+                  label: Text(r),
+                  selected: accion == r,
+                  onSelected: (_) => setState(() => accion = r),
+                ),
+              ),
+          ]),
+        ),
         Expanded(
           child: FutureBuilder<List>(
             future: datos,
@@ -75,26 +141,39 @@ class _ProductosState extends State<Productos> {
               if (s.data!.isEmpty) {
                 return const Center(child: Text('No hay productos'));
               }
-              return GridView.count(
-                crossAxisCount: 2,
+              final consulta = busqueda.toLowerCase();
+              final filtrados = s.data!.where((p) {
+                final nombre = '${p['product_name'] ?? ''} ${p['brands'] ?? ''}'
+                    .toLowerCase();
+                final listaMateriales = materiales(p);
+                return nombre.contains(consulta) &&
+                    (material == 'Todos' ||
+                        listaMateriales.contains(material)) &&
+                    (accion == 'Todas' || accionRecomendada(p) == accion);
+              }).toList();
+              if (filtrados.isEmpty) {
+                return const Center(
+                    child: Text('No hay productos que coincidan'));
+              }
+              return ListView.builder(
                 padding: const EdgeInsets.all(8),
-                children: [
-                  for (final p in s.data!)
-                    Card(
-                      child: InkWell(
-                        onTap: () => Navigator.push(context,
-                            MaterialPageRoute(builder: (_) => Detalle(p))),
-                        child: Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Column(children: [
-                            Expanded(child: foto(p)),
-                            Text(p['product_name'],
-                                maxLines: 2, overflow: TextOverflow.ellipsis),
-                          ]),
-                        ),
+                itemCount: filtrados.length,
+                itemBuilder: (context, index) {
+                  final p = filtrados[index];
+                  final listaMateriales = materiales(p);
+                  return Card(
+                    child: ListTile(
+                      leading: SizedBox(width: 56, height: 56, child: foto(p)),
+                      title: Text(p['product_name'] ?? 'Producto sin nombre'),
+                      subtitle: Text(
+                        '${listaMateriales.isEmpty ? 'Material sin datos' : listaMateriales.join(', ')} · ${accionRecomendada(p)}',
                       ),
+                      isThreeLine: false,
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => Detalle(p))),
                     ),
-                ],
+                  );
+                },
               );
             },
           ),
@@ -106,18 +185,6 @@ class Detalle extends StatelessWidget {
   final Map p;
   const Detalle(this.p, {super.key});
 
-  // Relaciona las etiquetas de empaque de la API con un contenedor
-  List<String> materiales() {
-    final t = (p['packaging_tags'] ?? []).join(' ').toString().toLowerCase();
-    bool tiene(String patron) => RegExp(patron).hasMatch(t);
-    return [
-      if (tiene('plastic|pet')) 'Plástico',
-      if (tiene('paper|cardboard|carton')) 'Papel y cartón',
-      if (tiene('glass')) 'Vidrio',
-      if (tiene('metal|alumin|steel|can\\b')) 'Metal',
-    ];
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: Text(p['product_name'])),
@@ -126,9 +193,9 @@ class Detalle extends StatelessWidget {
           Text('Marca: ${p['brands'] ?? 'Sin dato'}'),
           const SizedBox(height: 16),
           const Text('Cómo reciclar su empaque'),
-          if (materiales().isEmpty)
+          if (materiales(p).isEmpty)
             const Text('La API no tiene datos de empaque de este producto.'),
-          for (final m in materiales())
+          for (final m in materiales(p))
             ListTile(
               leading: Icon(Icons.delete, color: contenedores[m]!.$1),
               title: Text(m),

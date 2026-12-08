@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 // Puntos del usuario y residuos registrados (se guardan mientras la app está abierta)
 final puntos = ValueNotifier<int>(0);
-final residuos = <({String ruta, String tipo})>[];
+final residuos = <({String ruta, String tipo, String nombre, String accion})>[];
+
+const acciones3R = ['Reducir', 'Reutilizar', 'Reciclar'];
 
 // Colores de referencia: ajústalos a la norma de tu ciudad
 const contenedores = <String, (Color, String)>{
